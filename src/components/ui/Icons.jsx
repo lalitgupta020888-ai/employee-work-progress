@@ -166,4 +166,65 @@ export const IdIcon = (p) => (
   </Icon>
 );
 
+export const ChevronDownIcon = (p) => (
+  <Icon {...p}>
+    <path d="m6 9.5 6 6 6-6" />
+  </Icon>
+);
+
+export const ArrowLeftIcon = (p) => (
+  <Icon {...p}>
+    <path d="M20 12H4m0 0 6-6m-6 6 6 6" />
+  </Icon>
+);
+
+export const MailIcon = (p) => (
+  <Icon {...p}>
+    <rect x="3" y="5" width="18" height="14" rx="2.5" />
+    <path d="m3.5 7.5 7.4 5.2a2 2 0 0 0 2.2 0l7.4-5.2" />
+  </Icon>
+);
+
+export const KeyIcon = (p) => (
+  <Icon {...p}>
+    <circle cx="8" cy="14" r="4" />
+    <path d="m11 11 8-8m-2.5 2.5 2 2m-4 1.5 2 2" />
+  </Icon>
+);
+
+export const BriefcaseIcon = (p) => (
+  <Icon {...p}>
+    <rect x="3" y="7.5" width="18" height="12.5" rx="2.5" />
+    <path d="M9 7.5V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.5M3 12.5h18" />
+  </Icon>
+);
+
+export const UserPlusIcon = (p) => (
+  <Icon {...p}>
+    <circle cx="10" cy="8.5" r="3.75" />
+    <path d="M3.5 20a6.5 6.5 0 0 1 13 0M18.5 8v6M21.5 11h-6" />
+  </Icon>
+);
+
+export const GlobeIcon = (p) => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M3.5 12h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9S9.6 5.5 12 3Z" />
+  </Icon>
+);
+
+export const PinIcon = (p) => (
+  <Icon {...p}>
+    <path d="M12 21s7-5.4 7-11a7 7 0 1 0-14 0c0 5.6 7 11 7 11Z" />
+    <circle cx="12" cy="10" r="2.5" />
+  </Icon>
+);
+
+export const TrendIcon = (p) => (
+  <Icon {...p}>
+    <path d="M4 15.5 9.5 10l3.5 3.5L20 6.5" />
+    <path d="M15 6.5h5v5" />
+  </Icon>
+);
+
 export default Icon;

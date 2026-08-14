@@ -39,7 +39,7 @@ const relativeTime = (iso) => {
   return new Date(iso).toLocaleDateString();
 };
 
-const SubmissionCard = ({ submission }) => {
+const SubmissionCard = ({ submission, reportsTo }) => {
   const {
     employeeName,
     employeeIdNumber,
@@ -75,6 +75,14 @@ const SubmissionCard = ({ submission }) => {
                 •
               </span>
               <span className="badge-neutral !py-0.5">{department}</span>
+              {reportsTo && (
+                <>
+                  <span className="text-ink-300" aria-hidden="true">
+                    •
+                  </span>
+                  <span className="truncate">Reports to {reportsTo}</span>
+                </>
+              )}
             </div>
           </div>
         </div>
