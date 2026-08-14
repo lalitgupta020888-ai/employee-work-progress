@@ -1,8 +1,33 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Formik, Form, Field, ErrorMessage } from 'formik';
+import { Formik, Form } from 'formik';
 import * as Yup from 'yup';
-import { getCurrentUser, logout, getSubmissions, registerEmployee, ROLES } from '../utils/auth';
+import {
+  getCurrentUser,
+  logout,
+  getSubmissions,
+  registerEmployee,
+  ROLES
+} from '../utils/auth';
+import AppShell from './ui/AppShell';
+import StatCard from './ui/StatCard';
+import SubmissionCard from './ui/SubmissionCard';
+import EmptyState from './ui/EmptyState';
+import Modal from './ui/Modal';
+import FormField from './ui/FormField';
+import {
+  PlusIcon,
+  SearchIcon,
+  DocumentIcon,
+  UsersIcon,
+  BuildingIcon,
+  CheckCircleIcon,
+  AlertIcon,
+  InboxIcon,
+  UserIcon,
+  IdIcon,
+  LockIcon
+} from './ui/Icons';
 
 const employeeRegistrationSchema = Yup.object().shape({
   name: Yup.string().required('Employee name is required'),
@@ -18,6 +43,16 @@ const employeeRegistrationSchema = Yup.object().shape({
     .oneOf([Yup.ref('password')], 'Passwords must match'),
   department: Yup.string().required('Department is required')
 });
+
+const DEPARTMENTS = [
+  'Engineering',
+  'Design',
+  'Marketing',
+  'Sales',
+  'HR',
+  'Finance',
+  'Operations'
+];
 
 const AdminDashboard = () => {
   const navigate = useNavigate();
@@ -50,6 +85,11 @@ const AdminDashboard = () => {
     navigate('/login');
   };
 
+  const closeRegistrationModal = () => {
+    setShowRegistrationModal(false);
+    setRegistrationMessage({ type: '', text: '' });
+  };
+
   const handleRegisterEmployee = (values, { setSubmitting, resetForm }) => {
     console.log('👤 Registering new employee:', values);
     setRegistrationMessage({ type: '', text: '' });
@@ -66,10 +106,7 @@ const AdminDashboard = () => {
       console.log('✅ Employee registered successfully');
       setRegistrationMessage({ type: 'success', text: result.message });
       resetForm();
-      setTimeout(() => {
-        setShowRegistrationModal(false);
-        setRegistrationMessage({ type: '', text: '' });
-      }, 2000);
+      setTimeout(closeRegistrationModal, 2000);
     } else {
       console.log('❌ Employee registration failed:', result.message);
       setRegistrationMessage({ type: 'error', text: result.message });
@@ -77,303 +114,281 @@ const AdminDashboard = () => {
     setSubmitting(false);
   };
 
-  const filteredSubmissions = submissions.filter(submission => {
+  const filteredSubmissions = submissions.filter((submission) => {
     const matchesFilter = filter === 'all' || submission.department === filter;
-    const matchesSearch = searchTerm === '' || 
-      submission.employeeName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      submission.employeeIdNumber?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      submission.department?.toLowerCase().includes(searchTerm.toLowerCase());
+    const term = searchTerm.toLowerCase();
+    const matchesSearch =
+      searchTerm === '' ||
+      submission.employeeName?.toLowerCase().includes(term) ||
+      submission.employeeIdNumber?.toLowerCase().includes(term) ||
+      submission.department?.toLowerCase().includes(term);
     return matchesFilter && matchesSearch;
   });
 
-  const departments = [...new Set(submissions.map(s => s.department))];
-  const totalSubmissions = submissions.length;
+  const departments = [...new Set(submissions.map((s) => s.department))];
+  const contributors = new Set(submissions.map((s) => s.employeeIdNumber)).size;
+  const tasksLogged = submissions.reduce(
+    (sum, entry) => sum + (entry.tasksCompleted?.length || 0),
+    0
+  );
+  const isFiltering = searchTerm !== '' || filter !== 'all';
 
   if (!user) {
     return null;
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <nav className="bg-white shadow-sm border-b">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            <h1 className="text-xl font-semibold text-gray-800">Admin Dashboard</h1>
-            <div className="flex items-center gap-4">
-              <button
-                onClick={() => setShowRegistrationModal(true)}
-                className="px-4 py-2 text-sm text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition-colors"
-              >
-                Register Employee
-              </button>
-              <span className="text-sm text-gray-600">Welcome, {user.name}</span>
-              <button
-                onClick={handleLogout}
-                className="px-4 py-2 text-sm text-white bg-red-600 rounded-lg hover:bg-red-700 transition-colors"
-              >
-                Logout
-              </button>
-            </div>
-          </div>
-        </div>
-      </nav>
+    <AppShell
+      user={user}
+      roleLabel="Administrator"
+      title="Organisation overview"
+      subtitle="Every work submission across the company, with employee onboarding in one place."
+      onLogout={handleLogout}
+      actions={
+        <button onClick={() => setShowRegistrationModal(true)} className="btn-primary">
+          <PlusIcon className="h-[1.15rem] w-[1.15rem]" />
+          <span className="hidden sm:inline">Register employee</span>
+          <span className="sm:hidden">Add</span>
+        </button>
+      }
+    >
+      <div className="mb-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          label="Submissions"
+          value={submissions.length}
+          caption="All reports received"
+          icon={DocumentIcon}
+        />
+        <StatCard
+          label="Contributors"
+          value={contributors}
+          caption="Unique employees reporting"
+          icon={UsersIcon}
+          tone="emerald"
+        />
+        <StatCard
+          label="Departments"
+          value={departments.length}
+          caption="Active in submissions"
+          icon={BuildingIcon}
+          tone="sky"
+        />
+        <StatCard
+          label="Tasks logged"
+          value={tasksLogged}
+          caption="Completed items reported"
+          icon={CheckCircleIcon}
+          tone="amber"
+        />
+      </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="mb-6">
-          <h2 className="text-2xl font-bold text-gray-800 mb-2">All Employee Work Submissions</h2>
-          <p className="text-gray-600">Total Submissions: {totalSubmissions}</p>
-        </div>
-
-        <div className="bg-white rounded-lg shadow-md p-4 mb-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Search by Name, ID, or Department
-              </label>
+      <div className="surface mb-6 p-4">
+        <div className="grid gap-4 md:grid-cols-[1fr_16rem]">
+          <div>
+            <label htmlFor="submission-search" className="label">
+              Search
+              <span className="hint ml-2">name, ID or department</span>
+            </label>
+            <div className="relative">
+              <span className="pointer-events-none absolute inset-y-0 left-0 grid w-10 place-items-center text-ink-400">
+                <SearchIcon className="h-[1.15rem] w-[1.15rem]" />
+              </span>
               <input
+                id="submission-search"
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search..."
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                placeholder="Search submissions…"
+                className="input pl-10"
               />
             </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Filter by Department
-              </label>
-              <select
-                value={filter}
-                onChange={(e) => setFilter(e.target.value)}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-              >
-                <option value="all">All Departments</option>
-                {departments.map(dept => (
-                  <option key={dept} value={dept}>{dept}</option>
-                ))}
-              </select>
-            </div>
+          </div>
+
+          <div>
+            <label htmlFor="department-filter" className="label">
+              Department
+            </label>
+            <select
+              id="department-filter"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              className="select"
+            >
+              <option value="all">All departments</option>
+              {departments.map((dept) => (
+                <option key={dept} value={dept}>
+                  {dept}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
 
-        {filteredSubmissions.length === 0 ? (
-          <div className="bg-white rounded-lg shadow-md p-8 text-center">
-            <p className="text-gray-500 text-lg">No work submissions found.</p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 gap-6">
-            {filteredSubmissions.map((submission) => (
-              <div key={submission.id} className="bg-white rounded-lg shadow-md p-6 hover:shadow-lg transition-shadow">
-                <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start mb-4 gap-4">
-                  <div>
-                    <h3 className="text-xl font-semibold text-gray-800 mb-1">{submission.employeeName}</h3>
-                    <p className="text-sm text-gray-600">ID: {submission.employeeIdNumber}</p>
-                    <p className="text-sm text-gray-600">Department: {submission.department}</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-sm text-gray-500">
-                      Submitted: {new Date(submission.submittedAt).toLocaleString()}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mb-4">
-                  <h4 className="text-sm font-semibold text-gray-700 mb-2">Tasks Completed:</h4>
-                  <div className="flex flex-wrap gap-2">
-                    {submission.tasksCompleted?.map((task, index) => (
-                      <span
-                        key={index}
-                        className="px-3 py-1 bg-indigo-100 text-indigo-800 text-xs font-medium rounded-full"
-                      >
-                        {task}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="mb-4">
-                  <h4 className="text-sm font-semibold text-gray-700 mb-2">Work Description:</h4>
-                  <p className="text-gray-600 whitespace-pre-wrap">{submission.workDescription}</p>
-                </div>
-
-                {submission.additionalNotes && (
-                  <div>
-                    <h4 className="text-sm font-semibold text-gray-700 mb-2">Additional Notes:</h4>
-                    <p className="text-gray-600 whitespace-pre-wrap">{submission.additionalNotes}</p>
-                  </div>
-                )}
-              </div>
-            ))}
+        {isFiltering && (
+          <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-ink-100 pt-4">
+            <p className="text-sm text-ink-500">
+              <span className="font-semibold text-ink-900">{filteredSubmissions.length}</span> of{' '}
+              {submissions.length} submissions match your filters
+            </p>
+            <button
+              className="btn-ghost !px-2.5 !py-1 text-xs"
+              onClick={() => {
+                setSearchTerm('');
+                setFilter('all');
+              }}
+            >
+              Clear filters
+            </button>
           </div>
         )}
       </div>
 
-      {showRegistrationModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-lg shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto">
-            <div className="p-6">
-              <div className="flex justify-between items-center mb-6">
-                <h2 className="text-2xl font-bold text-gray-800">Register New Employee</h2>
-                <button
-                  onClick={() => {
-                    setShowRegistrationModal(false);
-                    setRegistrationMessage({ type: '', text: '' });
-                  }}
-                  className="text-gray-500 hover:text-gray-700 text-2xl font-bold"
-                >
-                  ×
-                </button>
-              </div>
-
-              {registrationMessage.text && (
-                <div
-                  className={`mb-4 p-3 rounded-lg text-sm ${
-                    registrationMessage.type === 'success'
-                      ? 'bg-green-50 border border-green-200 text-green-700'
-                      : 'bg-red-50 border border-red-200 text-red-700'
-                  }`}
-                >
-                  {registrationMessage.text}
-                </div>
-              )}
-
-              <Formik
-                initialValues={{
-                  name: '',
-                  employeeId: '',
-                  username: '',
-                  password: '',
-                  confirmPassword: '',
-                  department: ''
+      {filteredSubmissions.length === 0 ? (
+        <EmptyState
+          icon={InboxIcon}
+          title={isFiltering ? 'No matching submissions' : 'No submissions yet'}
+          description={
+            isFiltering
+              ? 'Try a different search term or department filter.'
+              : 'As soon as employees start logging their work, their reports will show up here.'
+          }
+          action={
+            isFiltering ? (
+              <button
+                className="btn-secondary"
+                onClick={() => {
+                  setSearchTerm('');
+                  setFilter('all');
                 }}
-                validationSchema={employeeRegistrationSchema}
-                onSubmit={handleRegisterEmployee}
               >
-                {({ isSubmitting }) => (
-                  <Form>
-                    <div className="space-y-4">
-                      <div>
-                        <label htmlFor="name" className="block text-sm font-medium text-gray-700 mb-2">
-                          Employee Name *
-                        </label>
-                        <Field
-                          type="text"
-                          name="name"
-                          id="name"
-                          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-                          placeholder="Enter full name"
-                        />
-                        <ErrorMessage name="name" component="div" className="text-red-500 text-sm mt-1" />
-                      </div>
-
-                      <div>
-                        <label htmlFor="employeeId" className="block text-sm font-medium text-gray-700 mb-2">
-                          Employee ID *
-                        </label>
-                        <Field
-                          type="text"
-                          name="employeeId"
-                          id="employeeId"
-                          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-                          placeholder="Enter employee ID"
-                        />
-                        <ErrorMessage name="employeeId" component="div" className="text-red-500 text-sm mt-1" />
-                      </div>
-
-                      <div>
-                        <label htmlFor="username" className="block text-sm font-medium text-gray-700 mb-2">
-                          Username *
-                        </label>
-                        <Field
-                          type="text"
-                          name="username"
-                          id="username"
-                          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-                          placeholder="Enter username"
-                        />
-                        <ErrorMessage name="username" component="div" className="text-red-500 text-sm mt-1" />
-                      </div>
-
-                      <div>
-                        <label htmlFor="department" className="block text-sm font-medium text-gray-700 mb-2">
-                          Department *
-                        </label>
-                        <Field
-                          as="select"
-                          name="department"
-                          id="department"
-                          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-                        >
-                          <option value="">Select department</option>
-                          <option value="Engineering">Engineering</option>
-                          <option value="Design">Design</option>
-                          <option value="Marketing">Marketing</option>
-                          <option value="Sales">Sales</option>
-                          <option value="HR">HR</option>
-                          <option value="Finance">Finance</option>
-                          <option value="Operations">Operations</option>
-                        </Field>
-                        <ErrorMessage name="department" component="div" className="text-red-500 text-sm mt-1" />
-                      </div>
-
-                      <div>
-                        <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-2">
-                          Password *
-                        </label>
-                        <Field
-                          type="password"
-                          name="password"
-                          id="password"
-                          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-                          placeholder="Enter password (min 6 characters)"
-                        />
-                        <ErrorMessage name="password" component="div" className="text-red-500 text-sm mt-1" />
-                      </div>
-
-                      <div>
-                        <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-700 mb-2">
-                          Confirm Password *
-                        </label>
-                        <Field
-                          type="password"
-                          name="confirmPassword"
-                          id="confirmPassword"
-                          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-                          placeholder="Confirm password"
-                        />
-                        <ErrorMessage name="confirmPassword" component="div" className="text-red-500 text-sm mt-1" />
-                      </div>
-                    </div>
-
-                    <div className="mt-6 flex gap-3">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowRegistrationModal(false);
-                          setRegistrationMessage({ type: '', text: '' });
-                        }}
-                        className="flex-1 px-4 py-2 text-sm text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="submit"
-                        disabled={isSubmitting}
-                        className="flex-1 px-4 py-2 text-sm text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                      >
-                        {isSubmitting ? 'Registering...' : 'Register Employee'}
-                      </button>
-                    </div>
-                  </Form>
-                )}
-              </Formik>
-            </div>
-          </div>
+                Clear filters
+              </button>
+            ) : (
+              <button className="btn-primary" onClick={() => setShowRegistrationModal(true)}>
+                <PlusIcon className="h-[1.15rem] w-[1.15rem]" />
+                Register an employee
+              </button>
+            )
+          }
+        />
+      ) : (
+        <div className="stagger grid grid-cols-1 gap-4">
+          {filteredSubmissions.map((submission) => (
+            <SubmissionCard key={submission.id} submission={submission} />
+          ))}
         </div>
       )}
-    </div>
+
+      <Modal
+        open={showRegistrationModal}
+        onClose={closeRegistrationModal}
+        title="Register new employee"
+        description="Create login credentials and assign a department."
+        icon={UsersIcon}
+      >
+        {registrationMessage.text && (
+          <div
+            className={`${
+              registrationMessage.type === 'success' ? 'alert-success' : 'alert-error'
+            } mb-5 animate-fade-in`}
+            role="alert"
+          >
+            {registrationMessage.type === 'success' ? (
+              <CheckCircleIcon className="mt-px h-[1.15rem] w-[1.15rem] shrink-0" />
+            ) : (
+              <AlertIcon className="mt-px h-[1.15rem] w-[1.15rem] shrink-0" />
+            )}
+            <span>{registrationMessage.text}</span>
+          </div>
+        )}
+
+        <Formik
+          initialValues={{
+            name: '',
+            employeeId: '',
+            username: '',
+            password: '',
+            confirmPassword: '',
+            department: ''
+          }}
+          validationSchema={employeeRegistrationSchema}
+          onSubmit={handleRegisterEmployee}
+        >
+          {({ isSubmitting }) => (
+            <Form className="space-y-5">
+              <FormField
+                name="name"
+                label="Employee name"
+                icon={UserIcon}
+                placeholder="Enter full name"
+                required
+              />
+              <div className="grid gap-5 sm:grid-cols-2">
+                <FormField
+                  name="employeeId"
+                  label="Employee ID"
+                  icon={IdIcon}
+                  placeholder="e.g. EMP-1042"
+                  required
+                />
+                <FormField
+                  name="username"
+                  label="Username"
+                  icon={UserIcon}
+                  placeholder="Login username"
+                  autoComplete="off"
+                  required
+                />
+              </div>
+
+              <FormField name="department" label="Department" as="select" required>
+                <option value="">Select department</option>
+                {DEPARTMENTS.map((department) => (
+                  <option key={department} value={department}>
+                    {department}
+                  </option>
+                ))}
+              </FormField>
+
+              <div className="grid gap-5 sm:grid-cols-2">
+                <FormField
+                  name="password"
+                  label="Password"
+                  type="password"
+                  icon={LockIcon}
+                  placeholder="Min. 6 characters"
+                  autoComplete="new-password"
+                  required
+                />
+                <FormField
+                  name="confirmPassword"
+                  label="Confirm password"
+                  type="password"
+                  icon={LockIcon}
+                  placeholder="Re-enter password"
+                  autoComplete="new-password"
+                  required
+                />
+              </div>
+
+              <div className="flex gap-3 border-t border-ink-100 pt-5">
+                <button
+                  type="button"
+                  onClick={closeRegistrationModal}
+                  className="btn-secondary flex-1"
+                >
+                  Cancel
+                </button>
+                <button type="submit" disabled={isSubmitting} className="btn-primary flex-1">
+                  {isSubmitting ? 'Registering…' : 'Register employee'}
+                </button>
+              </div>
+            </Form>
+          )}
+        </Formik>
+      </Modal>
+    </AppShell>
   );
 };
 
 export default AdminDashboard;
-

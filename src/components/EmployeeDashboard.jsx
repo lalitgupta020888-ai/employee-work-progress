@@ -2,7 +2,20 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Formik, Form, Field, ErrorMessage } from 'formik';
 import * as Yup from 'yup';
-import { getCurrentUser, logout, saveSubmission, ROLES } from '../utils/auth';
+import { getCurrentUser, logout, saveSubmission, getSubmissions, ROLES } from '../utils/auth';
+import AppShell from './ui/AppShell';
+import FormField from './ui/FormField';
+import StatCard from './ui/StatCard';
+import {
+  UserIcon,
+  IdIcon,
+  CheckIcon,
+  CheckCircleIcon,
+  AlertIcon,
+  DocumentIcon,
+  ClockIcon,
+  SparkIcon
+} from './ui/Icons';
 
 const workDetailSchema = Yup.object().shape({
   employeeName: Yup.string().required('Employee name is required'),
@@ -12,10 +25,34 @@ const workDetailSchema = Yup.object().shape({
   tasksCompleted: Yup.array().min(1, 'Select at least one completed task')
 });
 
+const DEPARTMENTS = [
+  'Engineering',
+  'Design',
+  'Marketing',
+  'Sales',
+  'HR',
+  'Finance',
+  'Operations'
+];
+
+const TASK_OPTIONS = [
+  'Project Planning',
+  'Code Development',
+  'Code Review',
+  'Testing',
+  'Documentation',
+  'Client Meeting',
+  'Team Collaboration',
+  'Bug Fixing',
+  'Deployment',
+  'Research & Analysis'
+];
+
 const EmployeeDashboard = () => {
   const navigate = useNavigate();
   const [user, setUser] = useState(null);
   const [submitted, setSubmitted] = useState(false);
+  const [mySubmissions, setMySubmissions] = useState([]);
 
   useEffect(() => {
     const currentUser = getCurrentUser();
@@ -23,6 +60,7 @@ const EmployeeDashboard = () => {
       navigate('/login');
     } else {
       setUser(currentUser);
+      setMySubmissions(getSubmissions(currentUser.role, currentUser.userId));
     }
   }, [navigate]);
 
@@ -34,7 +72,7 @@ const EmployeeDashboard = () => {
 
   const handleSubmit = (values, { setSubmitting, resetForm }) => {
     console.log('📝 Submitting work details:', values);
-    
+
     const submission = {
       employeeId: user.userId,
       employeeName: values.employeeName,
@@ -48,6 +86,7 @@ const EmployeeDashboard = () => {
     saveSubmission(submission);
     console.log('✅ Work details submitted successfully');
     setSubmitted(true);
+    setMySubmissions(getSubmissions(user.role, user.userId));
     resetForm();
     setSubmitting(false);
 
@@ -60,45 +99,74 @@ const EmployeeDashboard = () => {
     return null;
   }
 
-  const taskOptions = [
-    'Project Planning',
-    'Code Development',
-    'Code Review',
-    'Testing',
-    'Documentation',
-    'Client Meeting',
-    'Team Collaboration',
-    'Bug Fixing',
-    'Deployment',
-    'Research & Analysis'
-  ];
+  const totalTasks = mySubmissions.reduce(
+    (sum, entry) => sum + (entry.tasksCompleted?.length || 0),
+    0
+  );
+  const lastSubmission = mySubmissions[mySubmissions.length - 1];
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <nav className="bg-white shadow-sm border-b">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            <h1 className="text-xl font-semibold text-gray-800">Employee Dashboard</h1>
-            <div className="flex items-center gap-4">
-              <span className="text-sm text-gray-600">Welcome, {user.name}</span>
-              <button
-                onClick={handleLogout}
-                className="px-4 py-2 text-sm text-white bg-red-600 rounded-lg hover:bg-red-700 transition-colors"
-              >
-                Logout
-              </button>
-            </div>
+    <AppShell
+      user={user}
+      roleLabel="Employee workspace"
+      title={`Good to see you, ${user.name.split(' ')[0]}.`}
+      subtitle="Log today's work so your manager has an accurate picture of progress."
+      onLogout={handleLogout}
+      width="max-w-6xl"
+    >
+      <div className="mb-8 grid gap-4 sm:grid-cols-3">
+        <StatCard
+          label="Submissions"
+          value={mySubmissions.length}
+          caption="Reports you have filed"
+          icon={DocumentIcon}
+        />
+        <StatCard
+          label="Tasks logged"
+          value={totalTasks}
+          caption="Across all submissions"
+          icon={CheckCircleIcon}
+          tone="emerald"
+        />
+        <StatCard
+          label="Last update"
+          value={
+            lastSubmission
+              ? new Date(lastSubmission.submittedAt).toLocaleDateString(undefined, {
+                  day: 'numeric',
+                  month: 'short'
+                })
+              : '—'
+          }
+          caption={
+            lastSubmission
+              ? new Date(lastSubmission.submittedAt).toLocaleTimeString(undefined, {
+                  hour: '2-digit',
+                  minute: '2-digit'
+                })
+              : 'No submissions yet'
+          }
+          icon={ClockIcon}
+          tone="sky"
+        />
+      </div>
+
+      <section className="surface overflow-hidden">
+        <header className="flex items-center gap-3.5 border-b border-ink-100 px-6 py-5 sm:px-8">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600 ring-1 ring-inset ring-brand-100">
+            <SparkIcon className="h-5 w-5" />
+          </span>
+          <div>
+            <h2 className="text-lg font-bold text-ink-900">Submit work details</h2>
+            <p className="text-sm text-ink-500">Fields marked with * are required.</p>
           </div>
-        </div>
-      </nav>
+        </header>
 
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="bg-white rounded-lg shadow-md p-6 md:p-8">
-          <h2 className="text-2xl font-bold text-gray-800 mb-6">Submit Work Details</h2>
-
+        <div className="px-6 py-6 sm:px-8 sm:py-8">
           {submitted && (
-            <div className="mb-6 p-4 bg-green-50 border border-green-200 rounded-lg text-green-700">
-              ✅ Work details submitted successfully!
+            <div className="alert-success mb-6 animate-fade-in" role="status">
+              <CheckCircleIcon className="mt-px h-[1.15rem] w-[1.15rem] shrink-0" />
+              <span>Work details submitted successfully — your manager can see them now.</span>
             </div>
           )}
 
@@ -115,123 +183,122 @@ const EmployeeDashboard = () => {
             onSubmit={handleSubmit}
           >
             {({ isSubmitting, values }) => (
-              <Form>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-                  <div>
-                    <label htmlFor="employeeName" className="block text-sm font-medium text-gray-700 mb-2">
-                      Employee Name *
-                    </label>
-                    <Field
-                      type="text"
-                      name="employeeName"
-                      id="employeeName"
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-                      placeholder="Enter your full name"
-                    />
-                    <ErrorMessage name="employeeName" component="div" className="text-red-500 text-sm mt-1" />
-                  </div>
-
-                  <div>
-                    <label htmlFor="employeeId" className="block text-sm font-medium text-gray-700 mb-2">
-                      Employee ID *
-                    </label>
-                    <Field
-                      type="text"
-                      name="employeeId"
-                      id="employeeId"
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-                      placeholder="Enter your employee ID"
-                    />
-                    <ErrorMessage name="employeeId" component="div" className="text-red-500 text-sm mt-1" />
-                  </div>
+              <Form className="space-y-7">
+                <div className="grid gap-5 md:grid-cols-2">
+                  <FormField
+                    name="employeeName"
+                    label="Employee name"
+                    icon={UserIcon}
+                    placeholder="Enter your full name"
+                    required
+                  />
+                  <FormField
+                    name="employeeId"
+                    label="Employee ID"
+                    icon={IdIcon}
+                    placeholder="e.g. EMP-1042"
+                    required
+                  />
                 </div>
 
-                <div className="mb-6">
-                  <label htmlFor="department" className="block text-sm font-medium text-gray-700 mb-2">
-                    Department *
-                  </label>
-                  <Field
-                    as="select"
-                    name="department"
-                    id="department"
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                <FormField name="department" label="Department" as="select" required>
+                  <option value="">Select department</option>
+                  {DEPARTMENTS.map((department) => (
+                    <option key={department} value={department}>
+                      {department}
+                    </option>
+                  ))}
+                </FormField>
+
+                <div>
+                  <span className="label">
+                    Tasks completed<span className="ml-0.5 text-brand-500">*</span>
+                    <span className="hint ml-2">
+                      {values.tasksCompleted.length} selected
+                    </span>
+                  </span>
+
+                  <div className="grid gap-2.5 sm:grid-cols-2">
+                    {TASK_OPTIONS.map((task) => {
+                      const checked = values.tasksCompleted.includes(task);
+                      return (
+                        <label
+                          key={task}
+                          className={`group flex cursor-pointer select-none items-center gap-3 rounded-xl px-3.5 py-3 text-sm font-medium ring-1 ring-inset transition-all duration-200 ${
+                            checked
+                              ? 'bg-brand-50 text-brand-800 ring-brand-300 shadow-[0_0_0_3px_rgb(99_102_241/0.08)]'
+                              : 'bg-white text-ink-600 ring-ink-200 hover:bg-ink-50 hover:ring-ink-300'
+                          }`}
+                        >
+                          <Field
+                            type="checkbox"
+                            name="tasksCompleted"
+                            value={task}
+                            className="peer sr-only"
+                          />
+                          <span
+                            className={`grid h-5 w-5 shrink-0 place-items-center rounded-md transition-all duration-200 peer-focus-visible:ring-2 peer-focus-visible:ring-brand-500 peer-focus-visible:ring-offset-2 ${
+                              checked
+                                ? 'bg-brand-600 text-white'
+                                : 'bg-white ring-1 ring-inset ring-ink-300 text-transparent group-hover:ring-ink-400'
+                            }`}
+                            aria-hidden="true"
+                          >
+                            <CheckIcon className="h-3.5 w-3.5" />
+                          </span>
+                          {task}
+                        </label>
+                      );
+                    })}
+                  </div>
+
+                  <ErrorMessage name="tasksCompleted">
+                    {(message) => (
+                      <p className="field-error">
+                        <AlertIcon className="h-3.5 w-3.5 shrink-0" />
+                        {message}
+                      </p>
+                    )}
+                  </ErrorMessage>
+                </div>
+
+                <FormField
+                  name="workDescription"
+                  label="Work description"
+                  as="textarea"
+                  rows="5"
+                  placeholder="Describe your work progress, achievements, and any important details…"
+                  required
+                />
+
+                <FormField
+                  name="additionalNotes"
+                  label="Additional notes"
+                  as="textarea"
+                  rows="3"
+                  hint="optional"
+                  placeholder="Blockers, dependencies or anything worth flagging…"
+                />
+
+                <div className="flex flex-col-reverse gap-3 border-t border-ink-100 pt-6 sm:flex-row sm:justify-end">
+                  <button type="reset" className="btn-secondary btn-lg">
+                    Clear form
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="btn-primary btn-lg sm:min-w-[13rem]"
                   >
-                    <option value="">Select department</option>
-                    <option value="Engineering">Engineering</option>
-                    <option value="Design">Design</option>
-                    <option value="Marketing">Marketing</option>
-                    <option value="Sales">Sales</option>
-                    <option value="HR">HR</option>
-                    <option value="Finance">Finance</option>
-                    <option value="Operations">Operations</option>
-                  </Field>
-                  <ErrorMessage name="department" component="div" className="text-red-500 text-sm mt-1" />
+                    {isSubmitting ? 'Submitting…' : 'Submit work details'}
+                  </button>
                 </div>
-
-                <div className="mb-6">
-                  <label className="block text-sm font-medium text-gray-700 mb-3">
-                    Tasks Completed * (Select all that apply)
-                  </label>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {taskOptions.map((task) => (
-                      <label key={task} className="flex items-center space-x-2 cursor-pointer">
-                        <Field
-                          type="checkbox"
-                          name="tasksCompleted"
-                          value={task}
-                          className="w-4 h-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500"
-                        />
-                        <span className="text-sm text-gray-700">{task}</span>
-                      </label>
-                    ))}
-                  </div>
-                  <ErrorMessage name="tasksCompleted" component="div" className="text-red-500 text-sm mt-1" />
-                </div>
-
-                <div className="mb-6">
-                  <label htmlFor="workDescription" className="block text-sm font-medium text-gray-700 mb-2">
-                    Work Description *
-                  </label>
-                  <Field
-                    as="textarea"
-                    name="workDescription"
-                    id="workDescription"
-                    rows="5"
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent resize-none"
-                    placeholder="Describe your work progress, achievements, and any important details..."
-                  />
-                  <ErrorMessage name="workDescription" component="div" className="text-red-500 text-sm mt-1" />
-                </div>
-
-                <div className="mb-6">
-                  <label htmlFor="additionalNotes" className="block text-sm font-medium text-gray-700 mb-2">
-                    Additional Notes
-                  </label>
-                  <Field
-                    as="textarea"
-                    name="additionalNotes"
-                    id="additionalNotes"
-                    rows="3"
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent resize-none"
-                    placeholder="Any additional information or comments..."
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="w-full bg-indigo-600 text-white py-3 rounded-lg font-medium hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                >
-                  {isSubmitting ? 'Submitting...' : 'Submit Work Details'}
-                </button>
               </Form>
             )}
           </Formik>
         </div>
-      </div>
-    </div>
+      </section>
+    </AppShell>
   );
 };
 
 export default EmployeeDashboard;
-

@@ -1,6 +1,11 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getCurrentUser, logout, getSubmissions, ROLES } from '../utils/auth';
+import AppShell from './ui/AppShell';
+import StatCard from './ui/StatCard';
+import SubmissionCard from './ui/SubmissionCard';
+import EmptyState from './ui/EmptyState';
+import { DocumentIcon, BuildingIcon, UsersIcon, FilterIcon, InboxIcon } from './ui/Icons';
 
 const ManagerDashboard = () => {
   const navigate = useNavigate();
@@ -30,108 +35,108 @@ const ManagerDashboard = () => {
     navigate('/login');
   };
 
-  const filteredSubmissions = filter === 'all' 
-    ? submissions 
-    : submissions.filter(s => s.department === filter);
+  const filteredSubmissions =
+    filter === 'all' ? submissions : submissions.filter((s) => s.department === filter);
 
-  const departments = [...new Set(submissions.map(s => s.department))];
+  const departments = [...new Set(submissions.map((s) => s.department))];
+  const contributors = new Set(submissions.map((s) => s.employeeIdNumber)).size;
 
   if (!user) {
     return null;
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <nav className="bg-white shadow-sm border-b">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            <h1 className="text-xl font-semibold text-gray-800">Manager Dashboard</h1>
-            <div className="flex items-center gap-4">
-              <span className="text-sm text-gray-600">Welcome, {user.name}</span>
-              <button
-                onClick={handleLogout}
-                className="px-4 py-2 text-sm text-white bg-red-600 rounded-lg hover:bg-red-700 transition-colors"
-              >
-                Logout
-              </button>
-            </div>
-          </div>
-        </div>
-      </nav>
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-          <h2 className="text-2xl font-bold text-gray-800">Employee Work Submissions</h2>
-          
-          <div className="flex items-center gap-3">
-            <label className="text-sm font-medium text-gray-700">Filter by Department:</label>
-            <select
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-              className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-            >
-              <option value="all">All Departments</option>
-              {departments.map(dept => (
-                <option key={dept} value={dept}>{dept}</option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        {filteredSubmissions.length === 0 ? (
-          <div className="bg-white rounded-lg shadow-md p-8 text-center">
-            <p className="text-gray-500 text-lg">No work submissions found.</p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 gap-6">
-            {filteredSubmissions.map((submission) => (
-              <div key={submission.id} className="bg-white rounded-lg shadow-md p-6 hover:shadow-lg transition-shadow">
-                <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start mb-4 gap-4">
-                  <div>
-                    <h3 className="text-xl font-semibold text-gray-800 mb-1">{submission.employeeName}</h3>
-                    <p className="text-sm text-gray-600">ID: {submission.employeeIdNumber}</p>
-                    <p className="text-sm text-gray-600">Department: {submission.department}</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-sm text-gray-500">
-                      Submitted: {new Date(submission.submittedAt).toLocaleString()}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mb-4">
-                  <h4 className="text-sm font-semibold text-gray-700 mb-2">Tasks Completed:</h4>
-                  <div className="flex flex-wrap gap-2">
-                    {submission.tasksCompleted?.map((task, index) => (
-                      <span
-                        key={index}
-                        className="px-3 py-1 bg-indigo-100 text-indigo-800 text-xs font-medium rounded-full"
-                      >
-                        {task}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="mb-4">
-                  <h4 className="text-sm font-semibold text-gray-700 mb-2">Work Description:</h4>
-                  <p className="text-gray-600 whitespace-pre-wrap">{submission.workDescription}</p>
-                </div>
-
-                {submission.additionalNotes && (
-                  <div>
-                    <h4 className="text-sm font-semibold text-gray-700 mb-2">Additional Notes:</h4>
-                    <p className="text-gray-600 whitespace-pre-wrap">{submission.additionalNotes}</p>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
+    <AppShell
+      user={user}
+      roleLabel="Manager workspace"
+      title="Team submissions"
+      subtitle="Review the work your team has logged, filtered by department."
+      onLogout={handleLogout}
+    >
+      <div className="mb-8 grid gap-4 sm:grid-cols-3">
+        <StatCard
+          label="Total submissions"
+          value={submissions.length}
+          caption="All reports received"
+          icon={DocumentIcon}
+        />
+        <StatCard
+          label="Contributors"
+          value={contributors}
+          caption="Unique employees reporting"
+          icon={UsersIcon}
+          tone="emerald"
+        />
+        <StatCard
+          label="Departments"
+          value={departments.length}
+          caption="Represented in submissions"
+          icon={BuildingIcon}
+          tone="sky"
+        />
       </div>
-    </div>
+
+      <div className="surface mb-6 flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-2.5 text-sm">
+          <span className="grid h-9 w-9 place-items-center rounded-xl bg-ink-100 text-ink-500">
+            <FilterIcon className="h-[1.15rem] w-[1.15rem]" />
+          </span>
+          <div>
+            <p className="font-semibold text-ink-900">
+              Showing {filteredSubmissions.length} of {submissions.length}
+            </p>
+            <p className="text-xs text-ink-500">
+              {filter === 'all' ? 'All departments' : filter}
+            </p>
+          </div>
+        </div>
+
+        <div className="sm:w-64">
+          <label htmlFor="department-filter" className="sr-only">
+            Filter by department
+          </label>
+          <select
+            id="department-filter"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+            className="select"
+          >
+            <option value="all">All departments</option>
+            {departments.map((dept) => (
+              <option key={dept} value={dept}>
+                {dept}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {filteredSubmissions.length === 0 ? (
+        <EmptyState
+          icon={InboxIcon}
+          title="No submissions to review"
+          description={
+            filter === 'all'
+              ? 'Once your team logs their work, their reports will appear here.'
+              : `No submissions from ${filter} yet. Try a different department.`
+          }
+          action={
+            filter !== 'all' ? (
+              <button className="btn-secondary" onClick={() => setFilter('all')}>
+                Show all departments
+              </button>
+            ) : null
+          }
+        />
+      ) : (
+        <div className="stagger grid grid-cols-1 gap-4">
+          {filteredSubmissions.map((submission) => (
+            <SubmissionCard key={submission.id} submission={submission} />
+          ))}
+        </div>
+      )}
+    </AppShell>
   );
 };
 
 export default ManagerDashboard;
-
