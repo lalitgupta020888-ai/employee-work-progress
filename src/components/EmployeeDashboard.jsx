@@ -1,27 +1,23 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Formik, Form, Field, ErrorMessage } from 'formik';
 import * as Yup from 'yup';
-import {
-  getCurrentUser,
-  logout,
-  saveSubmission,
-  getSubmissions,
-  getUserById,
-  DEPARTMENTS,
-  ROLES
-} from '../utils/auth';
+import { useAuth } from '../context/AuthContext';
+import { useAsyncData } from '../hooks/useAsyncData';
+import { api } from '../utils/api';
+import { DEPARTMENTS, TASK_OPTIONS } from '../utils/constants';
 import AppShell from './ui/AppShell';
 import Tabs from './ui/Tabs';
 import FormField from './ui/FormField';
 import StatCard from './ui/StatCard';
 import SubmissionCard from './ui/SubmissionCard';
 import EmptyState from './ui/EmptyState';
+import Alert from './ui/Alert';
+import { SkeletonList, ErrorState, Spinner } from './ui/Loading';
 import ChangePasswordDialog from './ChangePasswordDialog';
 import { initialsOf } from './ui/AppShell';
 import {
   CheckIcon,
-  CheckCircleIcon,
   AlertIcon,
   DocumentIcon,
   ClockIcon,
@@ -29,7 +25,8 @@ import {
   IdIcon,
   BriefcaseIcon,
   InboxIcon,
-  ChartIcon
+  ChartIcon,
+  CheckCircleIcon
 } from './ui/Icons';
 
 const workDetailSchema = Yup.object().shape({
@@ -38,19 +35,6 @@ const workDetailSchema = Yup.object().shape({
   tasksCompleted: Yup.array().min(1, 'Select at least one completed task')
 });
 
-const TASK_OPTIONS = [
-  'Project Planning',
-  'Code Development',
-  'Code Review',
-  'Testing',
-  'Documentation',
-  'Client Meeting',
-  'Team Collaboration',
-  'Bug Fixing',
-  'Deployment',
-  'Research & Analysis'
-];
-
 const TABS = {
   SUBMIT: 'submit',
   HISTORY: 'history'
@@ -58,56 +42,40 @@ const TABS = {
 
 const EmployeeDashboard = () => {
   const navigate = useNavigate();
-  const [user, setUser] = useState(null);
-  const [manager, setManager] = useState(null);
-  const [submitted, setSubmitted] = useState(false);
-  const [mySubmissions, setMySubmissions] = useState([]);
+  const { user, signOut } = useAuth();
+
   const [tab, setTab] = useState(TABS.SUBMIT);
+  const [message, setMessage] = useState({ type: '', text: '' });
   const [showChangePassword, setShowChangePassword] = useState(false);
 
-  const loadData = useCallback((currentUser) => {
-    setMySubmissions(getSubmissions(currentUser));
-  }, []);
+  const loader = useCallback(async () => (await api.listSubmissions()).submissions, []);
+  const { data, loading, error, reload } = useAsyncData(loader);
 
-  useEffect(() => {
-    const currentUser = getCurrentUser();
-    if (!currentUser || currentUser.role !== ROLES.EMPLOYEE) {
-      navigate('/login');
-    } else {
-      setUser(currentUser);
-      setManager(currentUser.managerId ? getUserById(currentUser.managerId) : null);
-      loadData(currentUser);
+  const mySubmissions = data ?? [];
+
+  const handleLogout = async () => {
+    await signOut();
+    navigate('/login', { replace: true });
+  };
+
+  const handleSubmit = async (values, { setSubmitting, resetForm }) => {
+    setMessage({ type: '', text: '' });
+
+    try {
+      await api.createSubmission(values);
+      setMessage({
+        type: 'success',
+        text: 'Work details submitted — your manager and administrator can see them now.'
+      });
+      resetForm({ values: { ...values, tasksCompleted: [], workDescription: '', additionalNotes: '' } });
+      reload();
+      setTimeout(() => setMessage({ type: '', text: '' }), 6000);
+    } catch (apiError) {
+      setMessage({ type: 'error', text: apiError.message });
+    } finally {
+      setSubmitting(false);
     }
-  }, [navigate, loadData]);
-
-  const handleLogout = () => {
-    console.log('🚪 Logging out employee');
-    logout();
-    navigate('/login');
   };
-
-  const handleSubmit = (values, { setSubmitting, resetForm }) => {
-    console.log('📝 Submitting work details:', values);
-
-    saveSubmission(user, {
-      employeeName: user.name,
-      employeeIdNumber: user.employeeId,
-      department: values.department,
-      workDescription: values.workDescription,
-      tasksCompleted: values.tasksCompleted,
-      additionalNotes: values.additionalNotes
-    });
-
-    console.log('✅ Work details submitted successfully');
-    setSubmitted(true);
-    loadData(user);
-    resetForm({ values: { ...values, tasksCompleted: [], workDescription: '', additionalNotes: '' } });
-    setSubmitting(false);
-
-    setTimeout(() => setSubmitted(false), 5000);
-  };
-
-  if (!user) return null;
 
   const totalTasks = mySubmissions.reduce(
     (sum, entry) => sum + (entry.tasksCompleted?.length || 0),
@@ -120,11 +88,7 @@ const EmployeeDashboard = () => {
       user={user}
       roleLabel="Employee"
       title={`Good to see you, ${user.name.split(' ')[0]}.`}
-      subtitle={
-        manager
-          ? `Log today's work — ${manager.name} and your administrator can review it.`
-          : "Log today's work so your manager has an accurate picture of progress."
-      }
+      subtitle="Log today's work so your manager and administrator have an accurate picture of progress."
       onLogout={handleLogout}
       onChangePassword={() => setShowChangePassword(true)}
       width="max-w-5xl"
@@ -138,7 +102,7 @@ const EmployeeDashboard = () => {
               id: TABS.HISTORY,
               label: 'My submissions',
               icon: ChartIcon,
-              count: mySubmissions.length
+              count: loading ? undefined : mySubmissions.length
             }
           ]}
         />
@@ -147,13 +111,13 @@ const EmployeeDashboard = () => {
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <StatCard
           label="Submissions"
-          value={mySubmissions.length}
+          value={loading ? '—' : mySubmissions.length}
           caption="Reports you have filed"
           icon={DocumentIcon}
         />
         <StatCard
           label="Tasks logged"
-          value={totalTasks}
+          value={loading ? '—' : totalTasks}
           caption="Across all submissions"
           icon={CheckCircleIcon}
           tone="emerald"
@@ -196,30 +160,20 @@ const EmployeeDashboard = () => {
                     <IdIcon className="h-3.5 w-3.5 text-ink-400" />
                     {user.employeeId || '—'}
                   </span>
-                  {manager && (
-                    <span className="inline-flex items-center gap-1.5">
-                      <BriefcaseIcon className="h-3.5 w-3.5 text-ink-400" />
-                      Reports to {manager.name}
-                    </span>
-                  )}
+                  <span className="inline-flex items-center gap-1.5">
+                    <BriefcaseIcon className="h-3.5 w-3.5 text-ink-400" />
+                    {user.orgName}
+                  </span>
                 </div>
               </div>
             </div>
             <p className="text-xs text-ink-400">
-              Your name and ID are taken from your account — no need to retype them.
+              Your name and ID come from your account — the server records them, not the form.
             </p>
           </header>
 
           <div className="px-6 py-6 sm:px-8 sm:py-8">
-            {submitted && (
-              <div className="alert-success mb-6 animate-fade-in" role="status">
-                <CheckCircleIcon className="mt-px h-[1.15rem] w-[1.15rem] shrink-0" />
-                <span>
-                  Work details submitted successfully — {manager ? manager.name : 'your manager'} and
-                  your administrator can see them now.
-                </span>
-              </div>
-            )}
+            <Alert message={message} className="mb-6" />
 
             <Formik
               initialValues={{
@@ -283,10 +237,10 @@ const EmployeeDashboard = () => {
                     </div>
 
                     <ErrorMessage name="tasksCompleted">
-                      {(message) => (
+                      {(text) => (
                         <p className="field-error">
                           <AlertIcon className="h-3.5 w-3.5 shrink-0" />
-                          {message}
+                          {text}
                         </p>
                       )}
                     </ErrorMessage>
@@ -319,6 +273,7 @@ const EmployeeDashboard = () => {
                       disabled={isSubmitting}
                       className="btn-primary btn-lg sm:min-w-[13rem]"
                     >
+                      {isSubmitting && <Spinner className="h-4 w-4" />}
                       {isSubmitting ? 'Submitting…' : 'Submit work details'}
                     </button>
                   </div>
@@ -331,7 +286,11 @@ const EmployeeDashboard = () => {
 
       {/* ---------------- History ---------------- */}
       {tab === TABS.HISTORY &&
-        (mySubmissions.length === 0 ? (
+        (error ? (
+          <ErrorState message={error} onRetry={reload} />
+        ) : loading ? (
+          <SkeletonList />
+        ) : mySubmissions.length === 0 ? (
           <EmptyState
             icon={InboxIcon}
             title="No submissions yet"
@@ -353,7 +312,6 @@ const EmployeeDashboard = () => {
       <ChangePasswordDialog
         open={showChangePassword}
         onClose={() => setShowChangePassword(false)}
-        user={user}
       />
     </AppShell>
   );

@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Formik, Form } from 'formik';
 import * as Yup from 'yup';
-import { resetPassword } from '../utils/auth';
+import { api } from '../utils/api';
 import Modal from './ui/Modal';
 import FormField from './ui/FormField';
 import Alert from './ui/Alert';
+import { Spinner } from './ui/Loading';
 import { LockIcon, KeyIcon } from './ui/Icons';
 
 const schema = Yup.object().shape({
@@ -17,10 +18,11 @@ const schema = Yup.object().shape({
 });
 
 /**
- * Administrative password reset. An admin may reset any manager or employee in
- * their organisation; a manager may reset only their own direct reports.
+ * Administrative password reset. The server decides who may reset whom — an
+ * admin may reset any non-admin in their organisation, a manager only their own
+ * direct reports.
  */
-const ResetPasswordDialog = ({ open, onClose, actor, target }) => {
+const ResetPasswordDialog = ({ open, onClose, target }) => {
   const [message, setMessage] = useState({ type: '', text: '' });
 
   const close = () => {
@@ -28,15 +30,19 @@ const ResetPasswordDialog = ({ open, onClose, actor, target }) => {
     onClose();
   };
 
-  const handleSubmit = (values, { setSubmitting, resetForm }) => {
-    const result = resetPassword(actor, target.id, values.newPassword);
-    setMessage({ type: result.success ? 'success' : 'error', text: result.message });
+  const handleSubmit = async (values, { setSubmitting, resetForm }) => {
+    setMessage({ type: '', text: '' });
 
-    if (result.success) {
+    try {
+      const result = await api.resetPassword(target.id, values.newPassword);
+      setMessage({ type: 'success', text: result.message });
       resetForm();
       setTimeout(close, 1600);
+    } catch (error) {
+      setMessage({ type: 'error', text: error.message });
+    } finally {
+      setSubmitting(false);
     }
-    setSubmitting(false);
   };
 
   if (!target) return null;
@@ -51,9 +57,9 @@ const ResetPasswordDialog = ({ open, onClose, actor, target }) => {
     >
       <Alert message={message} className="mb-5" />
 
-      <div className="mb-5 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800 ring-1 ring-inset ring-amber-200/80">
-        Share the new password with {target.name.split(' ')[0]} directly — they can change it
-        themselves after signing in.
+      <div className="mb-5 rounded-xl bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-800 ring-1 ring-inset ring-amber-200/80">
+        This signs {target.name.split(' ')[0]} out everywhere. Share the new password with them
+        directly — they can change it themselves after signing in.
       </div>
 
       <Formik
@@ -87,6 +93,7 @@ const ResetPasswordDialog = ({ open, onClose, actor, target }) => {
                 Cancel
               </button>
               <button type="submit" disabled={isSubmitting} className="btn-primary flex-1">
+                {isSubmitting && <Spinner className="h-4 w-4" />}
                 {isSubmitting ? 'Resetting…' : 'Reset password'}
               </button>
             </div>

@@ -1,12 +1,17 @@
 import { Navigate } from 'react-router-dom';
-import { getCurrentUser, homePathForRole } from '../utils/auth';
+import { useAuth } from '../context/AuthContext';
+import { FullPageLoader } from './ui/Loading';
+import { homePathForRole } from '../utils/constants';
 
+/**
+ * Client-side convenience guard only — every endpoint enforces the same rules
+ * server-side, so bypassing this in the browser gains nothing.
+ */
 const ProtectedRoute = ({ children, requiredRole }) => {
-  const user = getCurrentUser();
+  const { isLoading, user } = useAuth();
 
-  if (!user) {
-    return <Navigate to="/login" replace />;
-  }
+  if (isLoading) return <FullPageLoader />;
+  if (!user) return <Navigate to="/login" replace />;
 
   // Signed in, but on someone else's screen — send them to their own workspace.
   if (requiredRole && user.role !== requiredRole) {

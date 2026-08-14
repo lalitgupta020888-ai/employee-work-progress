@@ -1,0 +1,55 @@
+{
+  "ROLES": {
+    "ADMIN": "admin",
+    "MANAGER": "manager",
+    "EMPLOYEE": "employee"
+  },
+  "ROLE_LABELS": {
+    "admin": "Administrator",
+    "manager": "Manager",
+    "employee": "Employee"
+  },
+  "DEPARTMENTS": [
+    "Engineering",
+    "Design",
+    "Product",
+    "Marketing",
+    "Sales",
+    "HR",
+    "Finance",
+    "Operations",
+    "Support"
+  ],
+  "INDUSTRIES": [
+    "Information Technology",
+    "Software & SaaS",
+    "Consulting",
+    "Manufacturing",
+    "Healthcare",
+    "Education",
+    "Finance & Banking",
+    "Retail & E-commerce",
+    "Logistics",
+    "Media & Advertising",
+    "Other"
+  ],
+  "COMPANY_SIZES": [
+    "1–10 employees",
+    "11–50 employees",
+    "51–200 employees",
+    "201–500 employees",
+    "500+ employees"
+  ],
+  "TASK_OPTIONS": [
+    "Project Planning",
+    "Code Development",
+    "Code Review",
+    "Testing",
+    "Documentation",
+    "Client Meeting",
+    "Team Collaboration",
+    "Bug Fixing",
+    "Deployment",
+    "Research & Analysis"
+  ]
+}

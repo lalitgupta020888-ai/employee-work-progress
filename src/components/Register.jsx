@@ -1,18 +1,13 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Formik, Form } from 'formik';
 import * as Yup from 'yup';
-import {
-  registerOrganization,
-  login,
-  initializeStore,
-  homePathForRole,
-  INDUSTRIES,
-  COMPANY_SIZES
-} from '../utils/auth';
+import { useAuth } from '../context/AuthContext';
+import { homePathForRole, INDUSTRIES, COMPANY_SIZES } from '../utils/constants';
 import AuthLayout from './ui/AuthLayout';
 import FormField from './ui/FormField';
 import Alert from './ui/Alert';
+import { Spinner } from './ui/Loading';
 import {
   BuildingIcon,
   GlobeIcon,
@@ -82,37 +77,23 @@ const SectionHeading = ({ icon: Icon, title, description, step }) => (
 
 const Register = () => {
   const navigate = useNavigate();
+  const { registerOrganization } = useAuth();
   const [message, setMessage] = useState({ type: '', text: '' });
 
-  useEffect(() => {
-    initializeStore();
-  }, []);
-
-  const handleSubmit = (values, { setSubmitting }) => {
-    console.log('🏢 Registering organisation:', values.organizationName);
+  const handleSubmit = async (values, { setSubmitting }) => {
     setMessage({ type: '', text: '' });
 
-    const result = registerOrganization(values);
+    try {
+      // Registration signs the new administrator in and returns their account.
+      const { confirmPassword, ...payload } = values;
+      const user = await registerOrganization(payload);
 
-    if (!result.success) {
-      console.log('❌ Registration failed:', result.message);
-      setMessage({ type: 'error', text: result.message });
+      setMessage({ type: 'success', text: 'Organisation registered — taking you in…' });
+      setTimeout(() => navigate(homePathForRole(user.role), { replace: true }), 900);
+    } catch (apiError) {
+      setMessage({ type: 'error', text: apiError.message });
       setSubmitting(false);
-      return;
     }
-
-    setMessage({
-      type: 'success',
-      text: 'Organisation registered — signing you in…'
-    });
-
-    // Sign the new administrator straight into their workspace.
-    const user = login(values.username, values.password);
-    setSubmitting(false);
-
-    setTimeout(() => {
-      navigate(user ? homePathForRole(user.role) : '/login');
-    }, 1200);
   };
 
   return (
@@ -281,6 +262,7 @@ const Register = () => {
                   disabled={isSubmitting}
                   className="btn-primary btn-lg sm:min-w-[15rem]"
                 >
+                  {isSubmitting && <Spinner className="h-4 w-4" />}
                   {isSubmitting ? 'Creating workspace…' : 'Create organisation'}
                 </button>
               </div>

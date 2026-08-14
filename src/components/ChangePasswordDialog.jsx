@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Formik, Form } from 'formik';
 import * as Yup from 'yup';
-import { changePassword } from '../utils/auth';
+import { api } from '../utils/api';
 import Modal from './ui/Modal';
 import FormField from './ui/FormField';
 import Alert from './ui/Alert';
+import { Spinner } from './ui/Loading';
 import { LockIcon, ShieldIcon } from './ui/Icons';
 
 const schema = Yup.object().shape({
@@ -18,7 +19,7 @@ const schema = Yup.object().shape({
 });
 
 /** Self-service password change for the signed-in account. */
-const ChangePasswordDialog = ({ open, onClose, user }) => {
+const ChangePasswordDialog = ({ open, onClose }) => {
   const [message, setMessage] = useState({ type: '', text: '' });
 
   const close = () => {
@@ -26,15 +27,22 @@ const ChangePasswordDialog = ({ open, onClose, user }) => {
     onClose();
   };
 
-  const handleSubmit = (values, { setSubmitting, resetForm }) => {
-    const result = changePassword(user.userId, values.currentPassword, values.newPassword);
-    setMessage({ type: result.success ? 'success' : 'error', text: result.message });
+  const handleSubmit = async (values, { setSubmitting, resetForm }) => {
+    setMessage({ type: '', text: '' });
 
-    if (result.success) {
+    try {
+      const result = await api.changePassword({
+        currentPassword: values.currentPassword,
+        newPassword: values.newPassword
+      });
+      setMessage({ type: 'success', text: result.message });
       resetForm();
       setTimeout(close, 1600);
+    } catch (error) {
+      setMessage({ type: 'error', text: error.message });
+    } finally {
+      setSubmitting(false);
     }
-    setSubmitting(false);
   };
 
   return (
@@ -46,6 +54,10 @@ const ChangePasswordDialog = ({ open, onClose, user }) => {
       icon={ShieldIcon}
     >
       <Alert message={message} className="mb-5" />
+
+      <p className="mb-5 rounded-xl bg-ink-50 px-4 py-3 text-xs leading-relaxed text-ink-500 ring-1 ring-inset ring-ink-900/[0.05]">
+        Changing your password signs you out of every other device. You'll stay signed in here.
+      </p>
 
       <Formik
         initialValues={{ currentPassword: '', newPassword: '', confirmPassword: '' }}
@@ -87,6 +99,7 @@ const ChangePasswordDialog = ({ open, onClose, user }) => {
                 Cancel
               </button>
               <button type="submit" disabled={isSubmitting} className="btn-primary flex-1">
+                {isSubmitting && <Spinner className="h-4 w-4" />}
                 {isSubmitting ? 'Updating…' : 'Update password'}
               </button>
             </div>

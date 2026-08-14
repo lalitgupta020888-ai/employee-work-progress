@@ -1,11 +1,13 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Formik, Form } from 'formik';
 import * as Yup from 'yup';
-import { login, initializeStore, homePathForRole, ROLE_LABELS } from '../utils/auth';
+import { useAuth } from '../context/AuthContext';
+import { homePathForRole } from '../utils/constants';
 import AuthLayout from './ui/AuthLayout';
 import FormField from './ui/FormField';
 import Alert from './ui/Alert';
+import { Spinner } from './ui/Loading';
 import { UserIcon, LockIcon, ShieldIcon, ChartIcon, BuildingIcon } from './ui/Icons';
 
 const loginSchema = Yup.object().shape({
@@ -39,27 +41,19 @@ const DEMO_ACCOUNTS = [
 
 const Login = () => {
   const navigate = useNavigate();
+  const { signIn } = useAuth();
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    initializeStore();
-  }, []);
-
-  const handleSubmit = (values, { setSubmitting }) => {
-    console.log('🔐 Attempting login:', values.username);
+  const handleSubmit = async (values, { setSubmitting }) => {
     setError('');
 
-    const user = login(values.username, values.password);
-
-    if (user) {
-      console.log(`✅ Signed in as ${ROLE_LABELS[user.role]} @ ${user.orgName}`);
-      navigate(homePathForRole(user.role));
-    } else {
-      console.log('❌ Login failed: invalid credentials');
-      setError('Invalid username or password');
+    try {
+      const user = await signIn(values);
+      navigate(homePathForRole(user.role), { replace: true });
+    } catch (apiError) {
+      setError(apiError.message);
+      setSubmitting(false);
     }
-
-    setSubmitting(false);
   };
 
   return (
@@ -73,9 +67,7 @@ const Login = () => {
       <div className="surface p-7 sm:p-8">
         <header className="mb-7">
           <h2 className="text-[1.6rem] font-bold text-ink-900">Welcome back</h2>
-          <p className="mt-1.5 text-sm text-ink-500">
-            Sign in to your organisation's workspace.
-          </p>
+          <p className="mt-1.5 text-sm text-ink-500">Sign in to your organisation's workspace.</p>
         </header>
 
         <Formik
@@ -107,6 +99,7 @@ const Login = () => {
               <Alert message={error ? { type: 'error', text: error } : null} />
 
               <button type="submit" disabled={isSubmitting} className="btn-primary btn-lg w-full">
+                {isSubmitting && <Spinner className="h-4 w-4" />}
                 {isSubmitting ? 'Signing in…' : 'Sign in'}
               </button>
 

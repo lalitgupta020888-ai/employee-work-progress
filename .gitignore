@@ -28,6 +28,12 @@ yarn-error.log*
 *.swo
 *~
 
+# Environment
+.env
+
+# Server data (SQLite database + generated dev signing secret)
+/server/data
+
 # Project specific
 server-log.txt
 start-server.bat

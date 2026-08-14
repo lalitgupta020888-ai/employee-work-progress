@@ -1,23 +1,27 @@
 import { useState } from 'react';
 import { Formik, Form } from 'formik';
 import * as Yup from 'yup';
-import { createManager, createEmployee, DEPARTMENTS, ROLES } from '../utils/auth';
+import { api } from '../utils/api';
+import { DEPARTMENTS, ROLES } from '../utils/constants';
 import Modal from './ui/Modal';
 import FormField from './ui/FormField';
 import Alert from './ui/Alert';
+import { Spinner } from './ui/Loading';
 import { UserIcon, IdIcon, MailIcon, LockIcon, UserPlusIcon } from './ui/Icons';
 
 const buildSchema = (role) =>
   Yup.object().shape({
-    name: Yup.string().required('Full name is required'),
+    name: Yup.string().required('Full name is required').min(2, 'Enter a full name'),
     username: Yup.string()
       .required('Username is required')
-      .min(3, 'Username must be at least 3 characters'),
+      .min(3, 'Username must be at least 3 characters')
+      .matches(
+        /^[a-zA-Z0-9._-]+$/,
+        'Only letters, numbers, dots, dashes and underscores are allowed'
+      ),
     email: Yup.string().email('Enter a valid email address'),
     employeeId:
-      role === ROLES.EMPLOYEE
-        ? Yup.string().required('Employee ID is required')
-        : Yup.string(),
+      role === ROLES.EMPLOYEE ? Yup.string().required('Employee ID is required') : Yup.string(),
     department: Yup.string().required('Department is required'),
     password: Yup.string()
       .required('Password is required')
@@ -31,7 +35,7 @@ const buildSchema = (role) =>
  * Provisioning form used by both links of the chain:
  * admin → manager, and manager → employee.
  */
-const CreateUserDialog = ({ open, onClose, actor, role, onCreated }) => {
+const CreateUserDialog = ({ open, onClose, role, onCreated }) => {
   const [message, setMessage] = useState({ type: '', text: '' });
   const isEmployee = role === ROLES.EMPLOYEE;
 
@@ -40,18 +44,32 @@ const CreateUserDialog = ({ open, onClose, actor, role, onCreated }) => {
     onClose();
   };
 
-  const handleSubmit = (values, { setSubmitting, resetForm }) => {
-    const create = isEmployee ? createEmployee : createManager;
-    const result = create(actor, values);
+  const handleSubmit = async (values, { setSubmitting, resetForm }) => {
+    setMessage({ type: '', text: '' });
 
-    setMessage({ type: result.success ? 'success' : 'error', text: result.message });
+    const payload = {
+      name: values.name,
+      username: values.username,
+      email: values.email,
+      department: values.department,
+      password: values.password,
+      ...(isEmployee ? { employeeId: values.employeeId } : {})
+    };
 
-    if (result.success) {
+    try {
+      const result = isEmployee
+        ? await api.createEmployee(payload)
+        : await api.createManager(payload);
+
+      setMessage({ type: 'success', text: result.message });
       resetForm();
       onCreated?.();
       setTimeout(close, 1600);
+    } catch (error) {
+      setMessage({ type: 'error', text: error.message });
+    } finally {
+      setSubmitting(false);
     }
-    setSubmitting(false);
   };
 
   return (
@@ -167,6 +185,7 @@ const CreateUserDialog = ({ open, onClose, actor, role, onCreated }) => {
                 Cancel
               </button>
               <button type="submit" disabled={isSubmitting} className="btn-primary flex-1">
+                {isSubmitting && <Spinner className="h-4 w-4" />}
                 {isSubmitting ? 'Creating…' : isEmployee ? 'Add employee' : 'Add manager'}
               </button>
             </div>
