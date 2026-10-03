@@ -161,6 +161,14 @@
 }
 
 @layer utilities {
+  /* Keep content clear of the status bar and gesture bar on edge-to-edge phones. */
+  .safe-top {
+    padding-top: env(safe-area-inset-top);
+  }
+  .safe-bottom {
+    padding-bottom: max(env(safe-area-inset-bottom), 1.25rem);
+  }
+
   .text-balance {
     text-wrap: balance;
   }
@@ -176,6 +184,28 @@
   .stagger > *:nth-child(5)  { animation-delay: 0.18s }
   .stagger > *:nth-child(6)  { animation-delay: 0.22s }
   .stagger > *:nth-child(n+7) { animation-delay: 0.26s }
+}
+
+/* ---------- Android app shell ---------- */
+html.native {
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+html.native body {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+html.native input,
+html.native textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* Pressed state stands in for hover on touch screens. */
+html.native .btn:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 @media (prefers-reduced-motion: reduce) {

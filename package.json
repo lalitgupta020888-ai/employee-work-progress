@@ -4,6 +4,13 @@
   "description": "Employee Work Progress Tracking System",
   "private": true,
   "dependencies": {
+    "@capacitor/android": "^7.6.9",
+    "@capacitor/app": "^7.1.2",
+    "@capacitor/core": "^7.6.9",
+    "@capacitor/haptics": "^7.0.5",
+    "@capacitor/keyboard": "^7.0.6",
+    "@capacitor/splash-screen": "^7.0.5",
+    "@capacitor/status-bar": "^7.0.6",
     "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",
     "dotenv": "^17.4.2",
@@ -20,6 +27,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@capacitor/cli": "^7.6.9",
     "@vitejs/plugin-react": "^4.2.1",
     "autoprefixer": "^10.4.16",
     "concurrently": "^10.0.4",
@@ -34,6 +42,8 @@
     "build": "vite build",
     "start": "node server/index.js",
     "preview": "vite preview",
-    "test:api": "node server/test/api.test.js"
+    "test:api": "node server/test/api.test.js",
+    "build:android": "vite build && cap sync android",
+    "android": "cap open android"
   }
 }

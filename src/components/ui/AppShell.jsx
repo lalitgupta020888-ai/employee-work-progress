@@ -54,7 +54,7 @@ const AppShell = ({
         aria-hidden="true"
       />
 
-      <header className="glass-nav sticky top-0 z-40">
+      <header className="glass-nav safe-top sticky top-0 z-40">
         <div className={`${width} mx-auto px-4 sm:px-6 lg:px-8`}>
           <div className="flex h-16 items-center justify-between gap-4">
             <div className="flex min-w-0 items-center gap-3">

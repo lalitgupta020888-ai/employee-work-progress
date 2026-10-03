@@ -5,7 +5,7 @@ import { LogoMark, SparkIcon } from './Icons';
  * dark brand storytelling panel on the left, form panel on the right.
  */
 const AuthLayout = ({ eyebrow, headline, highlight, blurb, highlights = [], children, wide = false }) => (
-  <div className={`min-h-screen lg:grid ${wide ? 'lg:grid-cols-[0.9fr_1fr]' : 'lg:grid-cols-[1.05fr_1fr]'}`}>
+  <div className={`safe-top min-h-screen lg:grid ${wide ? 'lg:grid-cols-[0.9fr_1fr]' : 'lg:grid-cols-[1.05fr_1fr]'}`}>
     <aside className="relative hidden overflow-hidden bg-ink-950 px-12 py-14 text-white lg:flex lg:flex-col lg:justify-between">
       <div
         className="pointer-events-none absolute inset-0 opacity-90"

@@ -1,7 +1,10 @@
 import { useEffect } from 'react';
 import { CloseIcon } from './Icons';
 
-/** Centered dialog with backdrop blur, escape-to-close and body scroll lock. */
+/**
+ * Dialog with backdrop blur, escape-to-close and body scroll lock. On phones it
+ * rises from the bottom as a sheet; on wider screens it sits centred.
+ */
 const Modal = ({ open, onClose, title, description, icon: IconComponent, children }) => {
   useEffect(() => {
     if (!open) return undefined;
@@ -23,7 +26,7 @@ const Modal = ({ open, onClose, title, description, icon: IconComponent, childre
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
       <div
         className="absolute inset-0 animate-fade-in bg-ink-950/50 backdrop-blur-sm"
         onClick={onClose}
@@ -34,8 +37,10 @@ const Modal = ({ open, onClose, title, description, icon: IconComponent, childre
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="relative flex max-h-[90vh] w-full max-w-lg animate-scale-in flex-col overflow-hidden rounded-2xl bg-white shadow-float ring-1 ring-ink-900/10"
+        className="relative flex max-h-[92vh] w-full max-w-lg animate-sheet-up flex-col overflow-hidden rounded-t-3xl bg-white sm:max-h-[90vh] sm:animate-scale-in sm:rounded-2xl shadow-float ring-1 ring-ink-900/10"
       >
+        <span className="mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-ink-200 sm:hidden" aria-hidden="true" />
+
         <div className="flex items-start justify-between gap-4 border-b border-ink-100 px-6 py-5">
           <div className="flex items-start gap-3.5">
             {IconComponent && (
@@ -53,7 +58,7 @@ const Modal = ({ open, onClose, title, description, icon: IconComponent, childre
           </button>
         </div>
 
-        <div className="overflow-y-auto px-6 py-5">{children}</div>
+        <div className="safe-bottom overflow-y-auto px-6 py-5">{children}</div>
       </div>
     </div>
   );

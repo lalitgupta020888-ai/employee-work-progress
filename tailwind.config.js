@@ -68,6 +68,10 @@ module.exports = {
           '0%': { opacity: '0', transform: 'scale(.96) translateY(8px)' },
           '100%': { opacity: '1', transform: 'scale(1) translateY(0)' },
         },
+        'sheet-up': {
+          '0%': { transform: 'translateY(100%)' },
+          '100%': { transform: 'translateY(0)' },
+        },
         shimmer: {
           '100%': { transform: 'translateX(100%)' },
         },
@@ -76,6 +80,7 @@ module.exports = {
         'fade-up': 'fade-up .45s cubic-bezier(.21,1,.35,1) both',
         'fade-in': 'fade-in .3s ease-out both',
         'scale-in': 'scale-in .28s cubic-bezier(.21,1,.35,1) both',
+        'sheet-up': 'sheet-up .38s cubic-bezier(.21,1,.35,1) both',
       },
     },
   },
