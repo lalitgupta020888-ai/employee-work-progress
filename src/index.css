@@ -163,7 +163,8 @@
 @layer utilities {
   /* Keep content clear of the status bar and gesture bar on edge-to-edge phones. */
   .safe-top {
-    padding-top: env(safe-area-inset-top);
+    /* --native-safe-top is set by MainActivity for WebViews that report env() as 0. */
+    padding-top: max(env(safe-area-inset-top), var(--native-safe-top, 0px));
   }
   .safe-bottom {
     padding-bottom: max(env(safe-area-inset-bottom), 1.25rem);
